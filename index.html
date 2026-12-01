@@ -15,6 +15,7 @@
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
     <script src="js/storage.js" defer></script>
+    <script src="js/map.js" defer></script>
     <script src="js/script.js" defer></script>
 </head>
 <body>
@@ -123,6 +124,14 @@
 
                     <button type="submit">Додати пункт</button>
                 </form>
+
+                <h3 class="map-title">Міні-карта маршруту</h3>
+                <canvas id="route-map" ref="mapCanvas" width="640" height="260" role="img"
+                        aria-label="Схема маршруту: пункти, з’єднані лінією в порядку відвідування"></canvas>
+                <div class="map-controls">
+                    <button type="button" class="secondary-btn" @click="playMap">Програти маршрут</button>
+                    <button type="button" class="secondary-btn" @click="showFullMap">Показати одразу</button>
+                </div>
 
                 <ul class="stops" v-if="sortedStops.length > 0">
                     <li class="stop" v-for="stop in sortedStops" :key="stop.id">

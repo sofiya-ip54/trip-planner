@@ -503,3 +503,40 @@ button:disabled {
     color: #ffffff;
     background-color: var(--accent);
 }
+
+.map-title {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    color: var(--primary-dark);
+}
+
+#route-map {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.map-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0 20px;
+}
+
+.map-controls button {
+    margin-top: 0;
+}
+
+.secondary-btn {
+    color: var(--primary-dark);
+    background-color: var(--sky);
+    border: 2px solid var(--primary);
+}
+
+.secondary-btn:hover {
+    color: #ffffff;
+    background-color: var(--primary);
+}

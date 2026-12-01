@@ -171,6 +171,10 @@ Vue.createApp({
         'form.destination'() {
             this.$refs.destinationInput.setCustomValidity('');
         },
+        // карта перемальовується щоразу, коли змінюється список пунктів
+        sortedStops() {
+            this.playMap();
+        },
         'stopForm.dateFrom'() {
             this.$refs.dateToInput.setCustomValidity('');
         },
@@ -224,6 +228,14 @@ Vue.createApp({
             });
 
             this.form = { destination: '', days: '', budget: '' };
+        },
+
+        playMap() {
+            startRouteAnimation(this.$refs.mapCanvas, this.sortedStops);
+        },
+
+        showFullMap() {
+            showFullRoute(this.$refs.mapCanvas, this.sortedStops);
         },
 
         formatDate(isoDate) {
@@ -343,6 +355,7 @@ Vue.createApp({
     mounted() {
         printTripsSummary(this.trips);
         console.log(`Вартість дня в Римі: ${costPerDay(this.trips[2])} USD`);
+        this.playMap();
         this.loadStops();
         this.loadCountry(this.lastCountryQuery);
     }
