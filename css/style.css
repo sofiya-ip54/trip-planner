@@ -540,3 +540,23 @@ button:disabled {
     color: #ffffff;
     background-color: var(--primary);
 }
+
+.back-link {
+    margin: 0 0 16px;
+    font-weight: 600;
+}
+
+.back-link a,
+#not-found a {
+    color: var(--primary-dark);
+}
+
+.stop-info a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.stop-info a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}

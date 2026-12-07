@@ -16,184 +16,212 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
     <script src="js/storage.js" defer></script>
     <script src="js/map.js" defer></script>
+    <script src="js/router.js" defer></script>
     <script src="js/script.js" defer></script>
 </head>
 <body>
     <header>
         <h1>Планувальник подорожей</h1>
         <nav>
-            <a href="#my-trips">Мої подорожі</a>
-            <a href="#add-trip">Нова подорож</a>
-            <a href="#route">Маршрут</a>
-            <a href="#country-info">Про країну</a>
-            <a href="#trip-details">Деталі подорожі</a>
+            <a href="#/" data-link>Мої подорожі</a>
         </nav>
     </header>
 
     <div class="layout">
         <main id="app" v-cloak>
-            <section id="my-trips">
-                <h2>Мої подорожі</h2>
+            <template v-if="view === 'home'">
+                <section id="my-trips">
+                    <h2>Мої подорожі</h2>
 
-                <div class="cards" id="trips-list">
-                    <trip-card
-                        v-for="trip in trips"
-                        :key="trip.id"
-                        :destination="trip.destination"
-                        :days="trip.days"
-                        :budget="trip.budget"
-                        :image="trip.image"
-                        :alt="trip.alt"
-                        :status="trip.status"
-                        :status-text="trip.statusText"
-                        :dates="trip.dates"
-                        :selected="trip.id === selectedId"
-                        @select="selectedId = trip.id">
-                    </trip-card>
-                </div>
-
-                <p id="trips-count">Подорожей: {{ trips.length }}</p>
-            </section>
-
-            <section id="add-trip">
-                <h2>Додати подорож</h2>
-
-                <form id="trip-form" @submit.prevent="addTrip">
-                    <div class="form-row">
-                        <label for="destination">Напрямок</label>
-                        <input type="text" id="destination" name="destination" required
-                               ref="destinationInput" v-model="form.destination"
-                               placeholder="Наприклад: Лісабон, Португалія">
+                    <div class="cards" id="trips-list">
+                        <trip-card
+                            v-for="trip in trips"
+                            :key="trip.id"
+                            :destination="trip.destination"
+                            :days="trip.days"
+                            :budget="trip.budget"
+                            :image="trip.image"
+                            :alt="trip.alt"
+                            :status="trip.status"
+                            :status-text="trip.statusText"
+                            :dates="trip.dates"
+                            @select="navigate('/trip/' + trip.id)">
+                        </trip-card>
                     </div>
 
-                    <div class="form-row">
-                        <label for="days">Кількість днів</label>
-                        <input type="number" id="days" name="days" required min="1" step="1"
-                               ref="daysInput" v-model.number="form.days"
-                               placeholder="Наприклад: 5">
-                    </div>
+                    <p id="trips-count">Подорожей: {{ trips.length }}</p>
+                </section>
 
-                    <div class="form-row">
-                        <label for="budget">Бюджет, USD</label>
-                        <input type="number" id="budget" name="budget" required min="0"
-                               ref="budgetInput" v-model.number="form.budget"
-                               placeholder="Наприклад: 800">
-                    </div>
+                <section id="add-trip">
+                    <h2>Додати подорож</h2>
 
-                    <p id="cost-hint" class="cost-hint" :class="{ warning: costHint.warning }"
-                       aria-live="polite">{{ costHint.text }}</p>
-
-                    <button type="submit">Додати подорож</button>
-                </form>
-            </section>
-
-            <section id="route">
-                <h2>Маршрут подорожі</h2>
-
-                <p id="db-error" class="country-error" role="alert" v-show="dbError">{{ dbError }}</p>
-
-                <form id="stop-form" @submit.prevent="addStop">
-                    <div class="form-row">
-                        <label for="stop-country">Країна</label>
-                        <input type="text" id="stop-country" required
-                               v-model="stopForm.country" placeholder="Наприклад: Італія">
-                    </div>
-
-                    <div class="form-row">
-                        <label for="stop-city">Місто</label>
-                        <input type="text" id="stop-city" required
-                               v-model="stopForm.city" placeholder="Наприклад: Флоренція">
-                    </div>
-
-                    <div class="form-row">
-                        <label for="stop-from">Дата початку</label>
-                        <input type="date" id="stop-from" required v-model="stopForm.dateFrom">
-                    </div>
-
-                    <div class="form-row">
-                        <label for="stop-to">Дата завершення</label>
-                        <input type="date" id="stop-to" required
-                               ref="dateToInput" v-model="stopForm.dateTo">
-                    </div>
-
-                    <div class="form-row">
-                        <label for="stop-notes">Нотатки</label>
-                        <textarea id="stop-notes" rows="3" v-model="stopForm.notes"
-                                  placeholder="Наприклад: квитки до галереї Уффіці"></textarea>
-                    </div>
-
-                    <button type="submit">Додати пункт</button>
-                </form>
-
-                <h3 class="map-title">Міні-карта маршруту</h3>
-                <canvas id="route-map" ref="mapCanvas" width="640" height="260" role="img"
-                        aria-label="Схема маршруту: пункти, з’єднані лінією в порядку відвідування"></canvas>
-                <div class="map-controls">
-                    <button type="button" class="secondary-btn" @click="playMap">Програти маршрут</button>
-                    <button type="button" class="secondary-btn" @click="showFullMap">Показати одразу</button>
-                </div>
-
-                <ul class="stops" v-if="sortedStops.length > 0">
-                    <li class="stop" v-for="stop in sortedStops" :key="stop.id">
-                        <div class="stop-info">
-                            <strong>{{ stop.city }}, {{ stop.country }}</strong>
-                            <span>{{ formatDate(stop.dateFrom) }} – {{ formatDate(stop.dateTo) }}</span>
-                            <span v-if="stop.notes">{{ stop.notes }}</span>
+                    <form id="trip-form" @submit.prevent="addTrip">
+                        <div class="form-row">
+                            <label for="destination">Напрямок</label>
+                            <input type="text" id="destination" name="destination" required
+                                   ref="destinationInput" v-model="form.destination"
+                                   placeholder="Наприклад: Лісабон, Португалія">
                         </div>
-                        <button type="button" class="delete-btn" @click="removeStop(stop.id)">Видалити</button>
-                    </li>
-                </ul>
-                <p id="stops-empty" v-else>У маршруті поки немає пунктів.</p>
-            </section>
 
-            <section id="country-info">
-                <h2>Інформація про країну</h2>
+                        <div class="form-row">
+                            <label for="days">Кількість днів</label>
+                            <input type="number" id="days" name="days" required min="1" step="1"
+                                   ref="daysInput" v-model.number="form.days"
+                                   placeholder="Наприклад: 5">
+                        </div>
 
-                <form id="country-form" @submit.prevent="searchCountry">
-                    <div class="form-row">
-                        <label for="country-name">Назва країни (англійською)</label>
-                        <input type="text" id="country-name" name="country-name" required
-                               v-model="countryQuery" placeholder="Наприклад: Portugal">
+                        <div class="form-row">
+                            <label for="budget">Бюджет, USD</label>
+                            <input type="number" id="budget" name="budget" required min="0"
+                                   ref="budgetInput" v-model.number="form.budget"
+                                   placeholder="Наприклад: 800">
+                        </div>
+
+                        <p id="cost-hint" class="cost-hint" :class="{ warning: costHint.warning }"
+                           aria-live="polite">{{ costHint.text }}</p>
+
+                        <button type="submit">Додати подорож</button>
+                    </form>
+                </section>
+
+                <section id="country-info">
+                    <h2>Інформація про країну</h2>
+
+                    <form id="country-form" @submit.prevent="searchCountry">
+                        <div class="form-row">
+                            <label for="country-name">Назва країни (англійською)</label>
+                            <input type="text" id="country-name" name="country-name" required
+                                   v-model="countryQuery" placeholder="Наприклад: Portugal">
+                        </div>
+                        <div class="form-buttons">
+                            <button type="submit" id="country-search-btn" :disabled="isLoading">Знайти</button>
+                            <button type="button" id="country-refresh-btn" :disabled="isLoading"
+                                    @click="refreshCountry">Оновити</button>
+                        </div>
+                    </form>
+
+                    <p id="country-loading" class="country-loading" aria-live="polite"
+                       v-show="isLoading">Завантаження…</p>
+                    <p id="country-error" class="country-error" role="alert"
+                       v-show="countryError">{{ countryError }}</p>
+
+                    <div class="cards" id="country-list">
+                        <country-card
+                            v-for="country in countries"
+                            :key="country.id"
+                            :name="country.name"
+                            :flag="country.flag"
+                            :capital="country.capital"
+                            :population="country.population">
+                        </country-card>
                     </div>
-                    <div class="form-buttons">
-                        <button type="submit" id="country-search-btn" :disabled="isLoading">Знайти</button>
-                        <button type="button" id="country-refresh-btn" :disabled="isLoading"
-                                @click="refreshCountry">Оновити</button>
+                </section>
+            </template>
+
+            <template v-else-if="view === 'trip'">
+                <p class="back-link"><a href="#/" data-link>← Усі подорожі</a></p>
+
+                <section id="trip-details">
+                    <h2>{{ currentTrip.destination }}</h2>
+
+                    <div class="trip-info">
+                        <ul>
+                            <li>Статус: {{ currentTrip.statusText }}</li>
+                            <li>Дати: {{ currentTrip.dates }}</li>
+                            <li>Тривалість: {{ currentTrip.days }} днів</li>
+                            <li>Бюджет: {{ currentTrip.budget }} USD ({{ classifyTrip(currentTrip) }})</li>
+                            <li>Вартість дня: {{ costPerDay(currentTrip) }} USD</li>
+                        </ul>
                     </div>
-                </form>
+                </section>
 
-                <p id="country-loading" class="country-loading" aria-live="polite"
-                   v-show="isLoading">Завантаження…</p>
-                <p id="country-error" class="country-error" role="alert"
-                   v-show="countryError">{{ countryError }}</p>
+                <section id="route">
+                    <h2>Маршрут подорожі</h2>
 
-                <div class="cards" id="country-list">
-                    <country-card
-                        v-for="country in countries"
-                        :key="country.id"
-                        :name="country.name"
-                        :flag="country.flag"
-                        :capital="country.capital"
-                        :population="country.population">
-                    </country-card>
-                </div>
-            </section>
+                    <p id="db-error" class="country-error" role="alert" v-show="dbError">{{ dbError }}</p>
 
-            <section id="trip-details">
-                <h2>Деталі обраної подорожі</h2>
+                    <form id="stop-form" @submit.prevent="addStop">
+                        <div class="form-row">
+                            <label for="stop-country">Країна</label>
+                            <input type="text" id="stop-country" required
+                                   v-model="stopForm.country" placeholder="Наприклад: Італія">
+                        </div>
 
-                <p v-if="!selectedTrip">Виберіть подорож зі списку, щоб переглянути маршрут і пункти призначення.</p>
+                        <div class="form-row">
+                            <label for="stop-city">Місто</label>
+                            <input type="text" id="stop-city" required
+                                   v-model="stopForm.city" placeholder="Наприклад: Флоренція">
+                        </div>
 
-                <div class="trip-info" v-else>
-                    <h3>{{ selectedTrip.destination }}</h3>
-                    <ul>
-                        <li>Статус: {{ selectedTrip.statusText }}</li>
-                        <li>Дати: {{ selectedTrip.dates }}</li>
-                        <li>Тривалість: {{ selectedTrip.days }} днів</li>
-                        <li>Бюджет: {{ selectedTrip.budget }} USD ({{ classifyTrip(selectedTrip) }})</li>
-                        <li>Вартість дня: {{ costPerDay(selectedTrip) }} USD</li>
+                        <div class="form-row">
+                            <label for="stop-from">Дата початку</label>
+                            <input type="date" id="stop-from" required v-model="stopForm.dateFrom">
+                        </div>
+
+                        <div class="form-row">
+                            <label for="stop-to">Дата завершення</label>
+                            <input type="date" id="stop-to" required
+                                   ref="dateToInput" v-model="stopForm.dateTo">
+                        </div>
+
+                        <div class="form-row">
+                            <label for="stop-notes">Нотатки</label>
+                            <textarea id="stop-notes" rows="3" v-model="stopForm.notes"
+                                      placeholder="Наприклад: квитки до галереї Уффіці"></textarea>
+                        </div>
+
+                        <button type="submit">Додати пункт</button>
+                    </form>
+
+                    <h3 class="map-title">Міні-карта маршруту</h3>
+                    <canvas id="route-map" ref="mapCanvas" width="640" height="260" role="img"
+                            aria-label="Схема маршруту: пункти, з’єднані лінією в порядку відвідування"></canvas>
+                    <div class="map-controls">
+                        <button type="button" class="secondary-btn" @click="playMap">Програти маршрут</button>
+                        <button type="button" class="secondary-btn" @click="showFullMap">Показати одразу</button>
+                    </div>
+
+                    <ul class="stops" v-if="tripStops.length > 0">
+                        <li class="stop" v-for="stop in tripStops" :key="stop.id">
+                            <div class="stop-info">
+                                <a :href="'#/trip/' + currentTrip.id + '/stop/' + stop.id" data-link>
+                                    <strong>{{ stop.city }}, {{ stop.country }}</strong>
+                                </a>
+                                <span>{{ formatDate(stop.dateFrom) }} – {{ formatDate(stop.dateTo) }}</span>
+                                <span v-if="stop.notes">{{ stop.notes }}</span>
+                            </div>
+                            <button type="button" class="delete-btn" @click="removeStop(stop.id)">Видалити</button>
+                        </li>
                     </ul>
-                </div>
+                    <p id="stops-empty" v-else>У маршруті поки немає пунктів.</p>
+                </section>
+            </template>
+
+            <template v-else-if="view === 'stop'">
+                <p class="back-link">
+                    <a :href="'#/trip/' + currentTrip.id" data-link>← До маршруту: {{ currentTrip.destination }}</a>
+                </p>
+
+                <section id="stop-details">
+                    <h2>{{ currentStop.city }}, {{ currentStop.country }}</h2>
+
+                    <div class="trip-info">
+                        <ul>
+                            <li>Подорож: {{ currentTrip.destination }}</li>
+                            <li>Дати: {{ formatDate(currentStop.dateFrom) }} – {{ formatDate(currentStop.dateTo) }}</li>
+                            <li>Тривалість: {{ stopDays }} дн.</li>
+                            <li>Нотатки: {{ currentStop.notes || '—' }}</li>
+                        </ul>
+                    </div>
+                </section>
+            </template>
+
+            <p v-else-if="view === 'loading'">Завантаження…</p>
+
+            <section id="not-found" v-else>
+                <h2>Сторінку не знайдено</h2>
+                <p>Такого маршруту чи запису не існує.</p>
+                <p><a href="#/" data-link>На головну</a></p>
             </section>
         </main>
 

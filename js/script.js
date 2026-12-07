@@ -66,8 +66,7 @@ const TripCard = {
         alt: String,
         status: String,
         statusText: String,
-        dates: String,
-        selected: Boolean
+        dates: String
     },
     emits: ['select'],
     computed: {
@@ -79,7 +78,7 @@ const TripCard = {
         }
     },
     template: `
-        <article class="card" :class="[isBudget ? 'budget' : 'expensive', { selected }]"
+        <article class="card" :class="isBudget ? 'budget' : 'expensive'"
                  :data-cost-per-day="costPerDay" @click="$emit('select')">
             <img v-if="image" :src="image" :alt="alt">
             <div class="card-content">
@@ -123,8 +122,8 @@ Vue.createApp({
                   image: 'assets/img/rome.jpg', alt: 'Рим, Італія',
                   status: 'process', statusText: 'В процесі', dates: '12.12.2026 - 18.12.2026' }
             ],
-            nextId: 4,
-            selectedId: null,
+            route: { view: 'home', params: {} },
+            stopsLoaded: false,
             form: { destination: '', days: '', budget: '' },
 
             stops: [],
@@ -140,13 +139,49 @@ Vue.createApp({
     },
 
     computed: {
-        selectedTrip() {
-            return this.trips.find(trip => trip.id === this.selectedId) ?? null;
+        // параметри з URL приходять рядками, тому id перетворюємо на число
+        currentTrip() {
+            return this.trips.find(trip => trip.id === Number(this.route.params.id)) ?? null;
         },
 
         // дати у форматі РРРР-ММ-ДД, тому порівнюються як рядки
-        sortedStops() {
-            return [...this.stops].sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
+        tripStops() {
+            if (!this.currentTrip) {
+                return [];
+            }
+            return this.stops
+                .filter(stop => stop.tripId === this.currentTrip.id)
+                .sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
+        },
+
+        currentStop() {
+            return this.tripStops.find(stop => stop.id === Number(this.route.params.stopId)) ?? null;
+        },
+
+        stopDays() {
+            const { dateFrom, dateTo } = this.currentStop;
+            return Math.round((new Date(dateTo) - new Date(dateFrom)) / 86400000) + 1;
+        },
+
+        // яку «сторінку» зараз показувати; для неіснуючих подорожі чи пункту — 404
+        view() {
+            const { view } = this.route;
+
+            if (view === 'trip' && !this.currentTrip) {
+                return 'notFound';
+            }
+            if (view === 'stop') {
+                if (!this.currentTrip) {
+                    return 'notFound';
+                }
+                if (!this.stopsLoaded) {
+                    return 'loading';
+                }
+                if (!this.currentStop) {
+                    return 'notFound';
+                }
+            }
+            return view;
         },
 
         costHint() {
@@ -169,23 +204,37 @@ Vue.createApp({
         'form.days': 'validateNumbers',
         'form.budget': 'validateNumbers',
         'form.destination'() {
-            this.$refs.destinationInput.setCustomValidity('');
+            this.$refs.destinationInput?.setCustomValidity('');
         },
-        // карта перемальовується щоразу, коли змінюється список пунктів
-        sortedStops() {
-            this.playMap();
+        // flush: 'post' — canvas з'являється в DOM лише після рендеру сторінки подорожі
+        tripStops: {
+            handler() {
+                this.playMap();
+            },
+            flush: 'post'
+        },
+        view: {
+            handler(view) {
+                if (view === 'trip') {
+                    this.playMap();
+                } else {
+                    stopRouteAnimation();
+                }
+            },
+            flush: 'post'
         },
         'stopForm.dateFrom'() {
-            this.$refs.dateToInput.setCustomValidity('');
+            this.$refs.dateToInput?.setCustomValidity('');
         },
         'stopForm.dateTo'() {
-            this.$refs.dateToInput.setCustomValidity('');
+            this.$refs.dateToInput?.setCustomValidity('');
         }
     },
 
     methods: {
         classifyTrip,
         costPerDay,
+        navigate,
 
         validateNumbers() {
             const { days, budget } = this.form;
@@ -216,7 +265,7 @@ Vue.createApp({
             }
 
             this.trips.push({
-                id: this.nextId++,
+                id: Date.now(),
                 destination,
                 days: this.form.days,
                 budget: this.form.budget,
@@ -230,12 +279,21 @@ Vue.createApp({
             this.form = { destination: '', days: '', budget: '' };
         },
 
+        // на інших сторінках canvas немає, тоді анімацію просто зупиняємо
         playMap() {
-            startRouteAnimation(this.$refs.mapCanvas, this.sortedStops);
+            const canvas = this.$refs.mapCanvas;
+            if (!canvas) {
+                stopRouteAnimation();
+                return;
+            }
+            startRouteAnimation(canvas, this.tripStops);
         },
 
         showFullMap() {
-            showFullRoute(this.$refs.mapCanvas, this.sortedStops);
+            const canvas = this.$refs.mapCanvas;
+            if (canvas) {
+                showFullRoute(canvas, this.tripStops);
+            }
         },
 
         formatDate(isoDate) {
@@ -251,9 +309,22 @@ Vue.createApp({
         async loadStops() {
             try {
                 await migrateFromLocalStorage();
-                this.stops = await getAllItems();
+                let stops = await getAllItems();
+
+                // пункти з практикуму 11 не мали tripId — прив'язуємо їх до першої подорожі
+                const unassigned = stops.filter(stop => stop.tripId === undefined);
+                for (const stop of unassigned) {
+                    await updateItem({ ...stop, tripId: this.trips[0].id });
+                }
+                if (unassigned.length > 0) {
+                    stops = await getAllItems();
+                }
+
+                this.stops = stops;
             } catch (error) {
                 this.showDbError(error);
+            } finally {
+                this.stopsLoaded = true;
             }
         },
 
@@ -269,6 +340,7 @@ Vue.createApp({
             try {
                 await addItem({
                     id: Date.now(),
+                    tripId: this.currentTrip.id,
                     country: country.trim(),
                     city: city.trim(),
                     dateFrom,
@@ -355,7 +427,9 @@ Vue.createApp({
     mounted() {
         printTripsSummary(this.trips);
         console.log(`Вартість дня в Римі: ${costPerDay(this.trips[2])} USD`);
-        this.playMap();
+        startRouter(match => {
+            this.route = match ?? { view: 'notFound', params: {} };
+        });
         this.loadStops();
         this.loadCountry(this.lastCountryQuery);
     }
