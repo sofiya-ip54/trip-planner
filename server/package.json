@@ -1,0 +1,10 @@
+{
+  "name": "trip-planner-server",
+  "version": "1.0.0",
+  "description": "Локальний сервер для Планувальника подорожей",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC"
+}

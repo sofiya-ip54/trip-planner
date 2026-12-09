@@ -89,9 +89,9 @@
 
                     <form id="country-form" @submit.prevent="searchCountry">
                         <div class="form-row">
-                            <label for="country-name">Назва країни (англійською)</label>
+                            <label for="country-name">Назва країни</label>
                             <input type="text" id="country-name" name="country-name" required
-                                   v-model="countryQuery" placeholder="Наприклад: Portugal">
+                                   v-model="countryQuery" placeholder="Наприклад: Portugal або Італія">
                         </div>
                         <div class="form-buttons">
                             <button type="submit" id="country-search-btn" :disabled="isLoading">Знайти</button>

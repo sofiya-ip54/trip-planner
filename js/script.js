@@ -3,9 +3,8 @@
 const BUDGET_LIMIT = 1000;
 const MIN_DAILY_BUDGET = 50;
 
-// API: REST Countries v5 (https://restcountries.com), ключ передається параметром api-key
-const COUNTRIES_API_URL = 'https://api.restcountries.com/countries/v5/name';
-const COUNTRIES_API_KEY = 'rc_live_b01fd96c16ac4a27aec2507f434a6f33';
+// дані країн тепер віддає власний сервер (server/server.js)
+const COUNTRIES_API_URL = '/api/countries';
 
 function classifyTrip(trip) {
     if (trip.budget <= BUDGET_LIMIT) {
@@ -38,20 +37,16 @@ class CountryNotFoundError extends Error {
     }
 }
 
-// відповідь API -> об'єкт для CountryCard
-function countryToItem(country, index) {
-    const name = country.names?.common ?? 'Без назви';
-    const capital = Array.isArray(country.capitals) && country.capitals.length > 0
-        ? country.capitals.map(c => c.name).join(', ')
-        : 'немає даних';
+// відповідь сервера -> об'єкт для CountryCard
+function countryToItem(country) {
     const population = typeof country.population === 'number'
         ? `${country.population.toLocaleString('uk-UA')} осіб`
         : 'немає даних';
     return {
-        id: `${name}-${index}`,
-        name,
-        flag: country.flag?.url_png ?? '',
-        capital,
+        id: country.code,
+        name: country.name,
+        flag: country.flag ?? '',
+        capital: country.capital ?? 'немає даних',
         population
     };
 }
@@ -369,26 +364,20 @@ Vue.createApp({
             this.isLoading = true;
 
             try {
-                const url = `${COUNTRIES_API_URL}?q=${encodeURIComponent(name)}&limit=6&api-key=${COUNTRIES_API_KEY}`;
+                const url = `${COUNTRIES_API_URL}?q=${encodeURIComponent(name)}`;
                 const response = await fetch(url);
 
                 // fetch не вважає 404/500 помилкою, тому статус перевіряємо вручну
                 if (response.status === 404) {
                     throw new CountryNotFoundError(name);
                 }
-                if (response.status === 401 || response.status === 403) {
-                    const accessError = new Error(`Доступ заборонено, код ${response.status}`);
-                    accessError.userMessage = 'Немає доступу до API: перевірте API-ключ і дозволені адреси сайту.';
-                    throw accessError;
-                }
                 if (!response.ok) {
                     throw new Error(`Сервер відповів кодом ${response.status}`);
                 }
 
-                const data = await response.json();
-                console.log(data);
+                const list = await response.json();
+                console.log(list);
 
-                const list = data?.data?.objects;
                 if (!Array.isArray(list) || list.length === 0) {
                     throw new CountryNotFoundError(name);
                 }
@@ -399,10 +388,8 @@ Vue.createApp({
                 this.countries = [];
                 if (error instanceof CountryNotFoundError) {
                     this.countryError = 'Країну не знайдено, перевірте написання.';
-                } else if (error.userMessage) {
-                    this.countryError = error.userMessage;
                 } else {
-                    this.countryError = 'Не вдалося завантажити дані. Перевірте з’єднання з інтернетом і спробуйте ще раз.';
+                    this.countryError = 'Не вдалося завантажити дані. Перевірте, що сервер запущено (npm start у теці server), і спробуйте ще раз.';
                 }
                 console.error(error);
             } finally {
