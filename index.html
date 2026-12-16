@@ -166,8 +166,9 @@
 
                         <div class="form-row">
                             <label for="stop-notes">Нотатки</label>
-                            <textarea id="stop-notes" rows="3" v-model="stopForm.notes"
+                            <textarea id="stop-notes" rows="3" maxlength="300" v-model="stopForm.notes"
                                       placeholder="Наприклад: квитки до галереї Уффіці"></textarea>
+                            <small>Не пишіть сюди номери документів та інші особисті дані: нотатки зберігаються в браузері без шифрування.</small>
                         </div>
 
                         <button type="submit">Додати пункт</button>

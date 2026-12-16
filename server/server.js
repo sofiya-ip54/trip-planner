@@ -18,12 +18,15 @@ const MIME = {
 };
 
 function sendJson(res, status, data) {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff'
+    });
     res.end(JSON.stringify(data));
 }
 
 function handleApi(url, res) {
-    const parts = url.pathname.split('/').filter(Boolean);
+    const parts = url.pathname.split('/').filter(Boolean); // ['api', 'countries', 'IT']
 
     if (parts[1] !== 'countries' || parts.length > 3) {
         sendJson(res, 404, { error: 'Не знайдено' });
@@ -49,10 +52,17 @@ function handleApi(url, res) {
 }
 
 function serveStatic(url, res) {
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname);
+    let rel;
+    try {
+        rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname);
+    } catch (err) {
+        sendJson(res, 400, { error: 'Некоректна адреса' });
+        return;
+    }
     const filePath = path.normalize(path.join(SITE_DIR, rel));
     const firstDir = path.relative(SITE_DIR, filePath).split(path.sep)[0];
 
+    // назовні виходити не можна, службові теки теж не віддаємо
     const forbidden = !filePath.startsWith(SITE_DIR) ||
         ['server', 'node_modules', '.git'].includes(firstDir) || firstDir.startsWith('.');
 
@@ -67,7 +77,7 @@ function serveStatic(url, res) {
             return;
         }
         const type = MIME[path.extname(filePath)] || 'application/octet-stream';
-        res.writeHead(200, { 'Content-Type': type });
+        res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
         res.end(content);
     });
 }
